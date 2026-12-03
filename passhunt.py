@@ -58,10 +58,28 @@ class Contraseña:
     def __init__(self, valor: str = "") -> None:
         self._valor = valor
 
+    def _obtener_valor(self) -> str:
+        """Obtiene el valor o informa si no es texto."""
+        if not isinstance(self._valor, str):
+            raise ContrasenaInvalidaError(
+                ["El valor de la contraseña debe ser texto."]
+            )
+        return self._valor
+
     @property
     def valor(self) -> str:
         """Devuelve el valor de la contraseña."""
-        return self._valor
+        return self._obtener_valor()
+
+    @property
+    def calidad(self) -> str:
+        """Clasifica la calidad según la longitud."""
+        longitud = len(self._obtener_valor())
+        if longitud < 12:
+            return "basica"
+        if longitud < 16:
+            return "buena"
+        return "excelente"
 
     @staticmethod
     def validar_longitud(longitud: int) -> None:
@@ -87,14 +105,63 @@ class Contraseña:
         valor = "".join(random.SystemRandom().sample(ALFABETO, longitud))
         return cls(valor)
 
+    def validar(self) -> None:
+        """Comprueba todas las reglas de la contraseña."""
+        valor = self._obtener_valor()
+        motivos: list[str] = []
+
+        # Complejidad O(n): las comprobaciones recorren la cadena un número
+        # constante de veces, con búsquedas de conjuntos en tiempo promedio O(1).
+        # Regla: la contraseña debe alcanzar la longitud mínima.
+        if len(valor) < LONGITUD_MINIMA:
+            motivos.append(
+                f"Debe tener al menos {LONGITUD_MINIMA} caracteres."
+            )
+
+        # Regla: debe contener al menos una mayúscula del alfabeto permitido.
+        if not any(caracter in MAYUSCULAS for caracter in valor):
+            motivos.append("Debe incluir al menos una mayúscula.")
+
+        # Regla: debe contener al menos una minúscula del alfabeto permitido.
+        if not any(caracter in MINUSCULAS for caracter in valor):
+            motivos.append("Debe incluir al menos una minúscula.")
+
+        # Regla: debe contener al menos un dígito del alfabeto permitido.
+        if not any(caracter in DIGITOS for caracter in valor):
+            motivos.append("Debe incluir al menos un dígito.")
+
+        # Regla: debe contener al menos un carácter especial permitido.
+        if not any(caracter in ESPECIALES for caracter in valor):
+            motivos.append("Debe incluir al menos un carácter especial.")
+
+        # Regla: todos los caracteres deben ser distintos.
+        if len(set(valor)) != len(valor):
+            motivos.append("No debe contener caracteres repetidos.")
+
+        # Regla: cada carácter debe pertenecer al alfabeto permitido.
+        if any(caracter not in ALFABETO for caracter in valor):
+            motivos.append("Contiene caracteres fuera del alfabeto permitido.")
+
+        if motivos:
+            raise ContrasenaInvalidaError(motivos)
+
+    def es_valida(self) -> bool:
+        """Indica si la contraseña cumple todas las reglas."""
+        try:
+            self.validar()
+        except ContrasenaInvalidaError:
+            return False
+        return True
+
     def __str__(self) -> str:
         """Devuelve la contraseña."""
-        return self._valor
+        return self._obtener_valor()
 
     def __len__(self) -> int:
         """Devuelve la longitud de la contraseña."""
-        return len(self._valor)
+        return len(self._obtener_valor())
 
     def __repr__(self) -> str:
         """Devuelve una representación inequívoca de la contraseña."""
-        return f"{self.__class__.__name__}(valor={self._valor!r})"
+        valor = self._obtener_valor()
+        return f"{self.__class__.__name__}(valor={valor!r})"
