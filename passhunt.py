@@ -1,7 +1,7 @@
 """PassHunt: Cazador de Contraseñas.
 Un juego de consola para poner a prueba contraseñas aleatorias.
 Abre cofres y acumula puntos en cada ronda.
-Autor: [MI NOMBRE]
+Autor: Alexander Viafara
 """
 
 # Imports
@@ -19,6 +19,7 @@ MINUSCULAS = string.ascii_lowercase
 DIGITOS = string.digits
 ESPECIALES = "¿¡?=)(/¨*+-%&$#!"
 ALFABETO = MAYUSCULAS + MINUSCULAS + DIGITOS + ESPECIALES
+# Sin caracteres repetidos, la longitud máxima es el número de símbolos.
 LONGITUD_MAXIMA = len(ALFABETO)
 
 
@@ -107,34 +108,15 @@ class Contraseña:
         valor = "".join(random.SystemRandom().sample(ALFABETO, longitud))
         return cls(valor)
 
-    def validar(self) -> None:
-        """Comprueba todas las reglas de la contraseña."""
-        valor = self._obtener_valor()
+    def _motivos_de_estructura(self, valor: str) -> list[str]:
+        """Comprueba longitud, unicidad y pertenencia al alfabeto."""
         motivos: list[str] = []
 
-        # Complejidad O(n): las comprobaciones recorren la cadena un número
-        # constante de veces; las búsquedas en conjuntos son O(1) en promedio.
         # Regla: la contraseña debe alcanzar la longitud mínima.
         if len(valor) < LONGITUD_MINIMA:
             motivos.append(
                 f"Debe tener al menos {LONGITUD_MINIMA} caracteres."
             )
-
-        # Regla: debe contener al menos una mayúscula del alfabeto permitido.
-        if not any(caracter in MAYUSCULAS for caracter in valor):
-            motivos.append("Debe incluir al menos una mayúscula.")
-
-        # Regla: debe contener al menos una minúscula del alfabeto permitido.
-        if not any(caracter in MINUSCULAS for caracter in valor):
-            motivos.append("Debe incluir al menos una minúscula.")
-
-        # Regla: debe contener al menos un dígito del alfabeto permitido.
-        if not any(caracter in DIGITOS for caracter in valor):
-            motivos.append("Debe incluir al menos un dígito.")
-
-        # Regla: debe contener al menos un carácter especial permitido.
-        if not any(caracter in ESPECIALES for caracter in valor):
-            motivos.append("Debe incluir al menos un carácter especial.")
 
         # Regla: todos los caracteres deben ser distintos.
         if len(set(valor)) != len(valor):
@@ -143,6 +125,33 @@ class Contraseña:
         # Regla: cada carácter debe pertenecer al alfabeto permitido.
         if any(caracter not in ALFABETO for caracter in valor):
             motivos.append("Contiene caracteres fuera del alfabeto permitido.")
+
+        return motivos
+
+    def _motivos_de_categorias(self, valor: str) -> list[str]:
+        """Comprueba que haya al menos un carácter de cada categoría."""
+        # Cada pertenencia recorre la contraseña en tiempo O(n).
+        requisitos = (
+            # Regla: requiere una mayúscula del alfabeto permitido.
+            (MAYUSCULAS, "Debe incluir al menos una mayúscula."),
+            # Regla: requiere una minúscula del alfabeto permitido.
+            (MINUSCULAS, "Debe incluir al menos una minúscula."),
+            # Regla: requiere un dígito del alfabeto permitido.
+            (DIGITOS, "Debe incluir al menos un dígito."),
+            # Regla: requiere un carácter especial permitido.
+            (ESPECIALES, "Debe incluir al menos un carácter especial."),
+        )
+        return [
+            motivo
+            for caracteres, motivo in requisitos
+            if not any(caracter in caracteres for caracter in valor)
+        ]
+
+    def validar(self) -> None:
+        """Comprueba todas las reglas de la contraseña en tiempo O(n)."""
+        valor = self._obtener_valor()
+        motivos = self._motivos_de_estructura(valor)
+        motivos.extend(self._motivos_de_categorias(valor))
 
         if motivos:
             raise ContrasenaInvalidaError(motivos)
@@ -211,8 +220,12 @@ class Cofre(ABC):
             )
 
         tipos_cofre = (CofreComun, CofreRaro, CofreLegendario)
-        tipo_elegido = random.choices(tipos_cofre, weights=pesos, k=1)[0]
-        return tipo_elegido()
+        clase_cofre_elegida = random.choices(
+            tipos_cofre,
+            weights=pesos,
+            k=1,
+        )[0]
+        return clase_cofre_elegida()
 
 
 class CofreComun(Cofre):
@@ -298,7 +311,7 @@ class JuegoCazador:
         """Juega una ronda y actualiza el estado al abrir un cofre."""
         longitud = self._pedir_longitud()
         contrasena = Contraseña.generar(longitud)
-        print(f"Contraseña generada: {contrasena}")
+        print(f"Contraseña: {contrasena}")
 
         try:
             contrasena.validar()
@@ -314,7 +327,6 @@ class JuegoCazador:
         self._rondas += 1
         self._conteo_cofres[cofre.nombre] += 1
 
-        print(f"Contraseña: {contrasena}")
         print(f"Tipo de cofre: {cofre.nombre}")
         print(f"Puntos de la ronda: {cofre.puntos:+}")
         print(f"Puntaje acumulado: {self._puntaje}")
@@ -329,8 +341,8 @@ class JuegoCazador:
                 return False
             print("Respuesta no válida. Escribe s, si, sí, n o no.")
 
-    def iniciar(self) -> None:
-        """Ejecuta el ciclo principal y muestra el resumen final."""
+    def _mostrar_bienvenida(self) -> None:
+        """Presenta el juego y sus reglas principales."""
         print("Bienvenido a PassHunt: Cazador de Contraseñas.")
         print(
             "Elige una longitud de al menos 8 caracteres. "
@@ -342,19 +354,26 @@ class JuegoCazador:
             "una inválida abre un cofre maldito."
         )
 
-        try:
-            while True:
-                try:
-                    self.jugar_ronda()
-                except (
-                    LongitudInvalidaError,
-                    EntradaNoNumericaError,
-                ) as error:
-                    print(error)
-                    continue
+    def _ciclo_principal(self) -> None:
+        """Repite rondas hasta que el jugador decida salir."""
+        while True:
+            try:
+                self.jugar_ronda()
+            except (
+                LongitudInvalidaError,
+                EntradaNoNumericaError,
+            ) as error:
+                print(error)
+                continue
 
-                if not self._preguntar_continuar():
-                    break
+            if not self._preguntar_continuar():
+                break
+
+    def iniciar(self) -> None:
+        """Ejecuta el juego y muestra el resumen final."""
+        self._mostrar_bienvenida()
+        try:
+            self._ciclo_principal()
         except (KeyboardInterrupt, EOFError):
             print("\nSalida solicitada.")
 
