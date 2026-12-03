@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 import string
+from abc import ABC, abstractmethod
 
 # Constantes
 LONGITUD_MINIMA = 8
@@ -111,7 +112,7 @@ class Contraseña:
         motivos: list[str] = []
 
         # Complejidad O(n): las comprobaciones recorren la cadena un número
-        # constante de veces, con búsquedas de conjuntos en tiempo promedio O(1).
+        # constante de veces; las búsquedas en conjuntos son O(1) en promedio.
         # Regla: la contraseña debe alcanzar la longitud mínima.
         if len(valor) < LONGITUD_MINIMA:
             motivos.append(
@@ -165,3 +166,93 @@ class Contraseña:
         """Devuelve una representación inequívoca de la contraseña."""
         valor = self._obtener_valor()
         return f"{self.__class__.__name__}(valor={valor!r})"
+
+
+# Cofres
+class Cofre(ABC):
+    """Define la interfaz común de los cofres."""
+
+    def __init__(self, nombre: str, puntos: int) -> None:
+        self._nombre = nombre
+        self._puntos = puntos
+
+    @property
+    def nombre(self) -> str:
+        """Devuelve el nombre del cofre."""
+        return self._nombre
+
+    @property
+    def puntos(self) -> int:
+        """Devuelve los puntos del cofre."""
+        return self._puntos
+
+    @abstractmethod
+    def abrir(self) -> str:
+        """Abre el cofre y devuelve su mensaje."""
+
+    def __str__(self) -> str:
+        """Muestra el nombre y el puntaje con su signo."""
+        return f"{self.nombre} ({self.puntos:+} pts)"
+
+    @staticmethod
+    def aleatorio(calidad: str) -> Cofre:
+        """Selecciona un cofre según la calidad de la contraseña."""
+        pesos_por_calidad: dict[str, tuple[int, int, int]] = {
+            "basica": (70, 25, 5),
+            "buena": (40, 40, 20),
+            "excelente": (15, 40, 45),
+        }
+        pesos = pesos_por_calidad.get(calidad)
+        if pesos is None:
+            raise ValueError(
+                f"Calidad desconocida: {calidad!r}. "
+                "Debe ser basica, buena o excelente."
+            )
+
+        tipos_cofre = (CofreComun, CofreRaro, CofreLegendario)
+        tipo_elegido = random.choices(tipos_cofre, weights=pesos, k=1)[0]
+        return tipo_elegido()
+
+
+class CofreComun(Cofre):
+    """Cofre común que otorga 10 puntos."""
+
+    def __init__(self) -> None:
+        super().__init__("Común", 10)
+
+    def abrir(self) -> str:
+        """Devuelve el mensaje de apertura del cofre común."""
+        return "Abres el cofre común y ganas 10 puntos."
+
+
+class CofreRaro(Cofre):
+    """Cofre raro que otorga 25 puntos."""
+
+    def __init__(self) -> None:
+        super().__init__("Raro", 25)
+
+    def abrir(self) -> str:
+        """Devuelve el mensaje de apertura del cofre raro."""
+        return "Abres el cofre raro y ganas 25 puntos."
+
+
+class CofreLegendario(Cofre):
+    """Cofre legendario que otorga 50 puntos."""
+
+    def __init__(self) -> None:
+        super().__init__("Legendario", 50)
+
+    def abrir(self) -> str:
+        """Devuelve el mensaje de apertura del cofre legendario."""
+        return "Abres el cofre legendario y ganas 50 puntos."
+
+
+class CofreMaldito(Cofre):
+    """Cofre maldito que resta 20 puntos."""
+
+    def __init__(self) -> None:
+        super().__init__("Maldito", -20)
+
+    def abrir(self) -> str:
+        """Devuelve el mensaje de apertura del cofre maldito."""
+        return "Abres el cofre maldito y pierdes 20 puntos."
