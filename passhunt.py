@@ -318,3 +318,67 @@ class JuegoCazador:
         print(f"Tipo de cofre: {cofre.nombre}")
         print(f"Puntos de la ronda: {cofre.puntos:+}")
         print(f"Puntaje acumulado: {self._puntaje}")
+
+    def _preguntar_continuar(self) -> bool:
+        """Pregunta si se debe jugar otra ronda."""
+        while True:
+            respuesta = input("¿Deseas continuar? (s/n) ").strip().lower()
+            if respuesta in ("s", "si", "sí"):
+                return True
+            if respuesta in ("n", "no"):
+                return False
+            print("Respuesta no válida. Escribe s, si, sí, n o no.")
+
+    def iniciar(self) -> None:
+        """Ejecuta el ciclo principal y muestra el resumen final."""
+        print("Bienvenido a PassHunt: Cazador de Contraseñas.")
+        print(
+            "Elige una longitud de al menos 8 caracteres. "
+            "La contraseña debe incluir mayúscula, minúscula, dígito "
+            "y carácter especial, sin repetir caracteres."
+        )
+        print(
+            "Una contraseña válida abre un cofre con puntos; "
+            "una inválida abre un cofre maldito."
+        )
+
+        try:
+            while True:
+                try:
+                    self.jugar_ronda()
+                except (
+                    LongitudInvalidaError,
+                    EntradaNoNumericaError,
+                ) as error:
+                    print(error)
+                    continue
+
+                if not self._preguntar_continuar():
+                    break
+        except (KeyboardInterrupt, EOFError):
+            print("\nSalida solicitada.")
+
+        self._mostrar_resumen()
+
+    def _mostrar_resumen(self) -> None:
+        """Muestra las rondas, los cofres abiertos y el puntaje final."""
+        print("\nResumen del juego")
+        print(f"Rondas jugadas: {self._rondas}")
+        print("Cofres abiertos por tipo:")
+        if self._conteo_cofres:
+            for nombre, cantidad in self._conteo_cofres.items():
+                print(f"- {nombre}: {cantidad}")
+        else:
+            print("- Ninguno")
+        print(f"Puntaje final: {self._puntaje}")
+
+
+# Punto de entrada
+def main() -> None:
+    """Crea e inicia el juego."""
+    juego = JuegoCazador()
+    juego.iniciar()
+
+
+if __name__ == "__main__":
+    main()
