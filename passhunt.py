@@ -10,6 +10,7 @@ from __future__ import annotations
 import random
 import string
 from abc import ABC, abstractmethod
+from collections import Counter
 
 # Constantes
 LONGITUD_MINIMA = 8
@@ -256,3 +257,64 @@ class CofreMaldito(Cofre):
     def abrir(self) -> str:
         """Devuelve el mensaje de apertura del cofre maldito."""
         return "Abres el cofre maldito y pierdes 20 puntos."
+
+
+# Juego
+class JuegoCazador:
+    """Gestiona el puntaje y las rondas del juego."""
+
+    def __init__(self) -> None:
+        self._puntaje = 0
+        self._rondas = 0
+        self._conteo_cofres: Counter[str] = Counter()
+
+    @property
+    def puntaje(self) -> int:
+        """Devuelve el puntaje acumulado."""
+        return self._puntaje
+
+    @property
+    def rondas(self) -> int:
+        """Devuelve la cantidad de rondas completadas."""
+        return self._rondas
+
+    @property
+    def conteo_cofres(self) -> Counter[str]:
+        """Devuelve una copia del conteo de cofres abiertos."""
+        return self._conteo_cofres.copy()
+
+    def _pedir_longitud(self) -> int:
+        """Solicita y valida la longitud de la contraseña."""
+        texto = input("Ingresa la longitud de la contraseña: ")
+        try:
+            longitud = int(texto)
+        except ValueError as error:
+            raise EntradaNoNumericaError(texto) from error
+
+        Contraseña.validar_longitud(longitud)
+        return longitud
+
+    def jugar_ronda(self) -> None:
+        """Juega una ronda y actualiza el estado al abrir un cofre."""
+        longitud = self._pedir_longitud()
+        contrasena = Contraseña.generar(longitud)
+        print(f"Contraseña generada: {contrasena}")
+
+        try:
+            contrasena.validar()
+            cofre: Cofre = Cofre.aleatorio(contrasena.calidad)
+        except ContrasenaInvalidaError as error:
+            print("Contraseña inválida:")
+            for motivo in error.motivos:
+                print(f"- {motivo}")
+            cofre = CofreMaldito()
+
+        print(cofre.abrir())
+        self._puntaje += cofre.puntos
+        self._rondas += 1
+        self._conteo_cofres[cofre.nombre] += 1
+
+        print(f"Contraseña: {contrasena}")
+        print(f"Tipo de cofre: {cofre.nombre}")
+        print(f"Puntos de la ronda: {cofre.puntos:+}")
+        print(f"Puntaje acumulado: {self._puntaje}")
